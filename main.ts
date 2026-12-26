@@ -13,6 +13,8 @@ const LOOKBACK = 12;
 const REBALANCE_EVERY = 12;
 const TOP_K = 3;
 const STOP = 0.08;
+const TARGET_WEIGHT = 0.25; // per-position cap: 25% of equity (harness max_weight_bps)
+const REBALANCE_BAND = 0.02; // only top up when >2% of equity under target, avoids churn
 const MAX_SLIPPAGE_BPS = 100;
 
 const closes = new Map<string, number[]>();
@@ -76,9 +78,9 @@ await runBars({
       if (orders.length >= state.hello.caps.max_orders_per_bar) break;
       const held = state.positions.get(symbol);
       const current = held ? Number(state.value(symbol, held.qty)) : 0;
-      const want = equity * 0.25;
+      const want = equity * TARGET_WEIGHT;
       const diff = want - current;
-      if (diff > equity * 0.02 && cash > 0) {
+      if (diff > equity * REBALANCE_BAND && cash > 0) {
         const spend = Math.min(diff, cash);
         if (spend >= Number(state.hello.fees.min_notional_quote_units)) {
           orders.push({
