@@ -16,6 +16,8 @@ const STOP = 0.08;
 const TARGET_WEIGHT = 0.25; // per-position cap: 25% of equity (harness max_weight_bps)
 const REBALANCE_BAND = 0.02; // only top up when >2% of equity under target, avoids churn
 const MAX_SLIPPAGE_BPS = 100;
+const MEAN_PENALTY = 0.05; // score penalty when price is under its 8-bar mean
+const VOL_FLOOR = 0.01; // floor term in the volatility denominator, avoids blow-ups on flat series
 
 const closes = new Map<string, number[]>();
 let bar = 0;
@@ -51,7 +53,7 @@ await runBars({
       let mom = cl[cl.length - 1]! / cl[cl.length - 1 - lb]! - 1;
       if (cl.length >= 8) {
         const mean8 = cl.slice(-8).reduce((a, x) => a + x, 0) / 8;
-        if (cl[cl.length - 1]! < mean8) mom -= 0.05;
+        if (cl[cl.length - 1]! < mean8) mom -= MEAN_PENALTY;
       }
       if (cl.length > 6) {
         const rets: number[] = [];
@@ -59,7 +61,7 @@ await runBars({
           rets.push(Math.log(cl[j]! / cl[j - 1]!));
         }
         const vol = Math.sqrt(rets.reduce((a, r) => a + r * r, 0) / rets.length);
-        mom = mom / (vol * 10 + 0.01);
+        mom = mom / (vol * 10 + VOL_FLOOR);
       }
       scores.set(symbol, mom);
     }
